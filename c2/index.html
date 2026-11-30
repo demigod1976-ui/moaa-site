@@ -1152,7 +1152,7 @@ var C2 = {
 };
 
 ;
-C2.VERSION = '04618c5-202611281130';
+C2.VERSION = '2c77e1c-202611301514';
 ;
 /**
  * [순수] 라이선스 레코드 규칙.
@@ -1838,6 +1838,11 @@ var Rest = {
 var ReportTabs = {
   REPORT_VERSION: 'c2-4',
   INFO_KEY: '리포트 버전',
+  // 'c2-5' → 5. 모양이 다르거나 없으면 0 (M1: 다리는 가계부 버전 번호가 묶음 것보다 작을 때만 다시 쓴다 — 옛 묶음 기기가 새 버전을 되돌리지 않게)
+  versionNumber: function (v) {
+    var m = /^c2-(\d+)$/.exec(String(v == null ? '' : v));
+    return m ? Number(m[1]) : 0;
+  },
   // 구역 제목 (시안 글자). 조건부 서식이 이 글자로 굵게 만든다
   SECTION_TITLES: ['카테고리별', '이번 달 큰 지출 5건', '결제 수단별', '수입', '카테고리별 사용', '예산 대비 남음', '한 달 살림', '결제 수단별 지출'],
   // 수식 안 이름. 칸 주소·함수 이름과 헷갈리지 않게 밑줄을 넣는다
@@ -2204,6 +2209,7 @@ var ReportTabs = {
 var BookStore = {
   // Store.js 에서 옮긴 도우미 (Store.js 는 브라우저 묶음에 없다). 전역과 겹치지 않게 BookStore 안에 둔다
   q: function (tab, a1) { return "'" + tab + "'!" + a1; },
+  readFailMessage: '가계부를 읽지 못했어요 · 다시 시도해 주세요',
   vals: function (res, i) { return (res.valueRanges[i] && res.valueRanges[i].values) || []; },
   // 빈 줄: 모든 칸이 비었거나 체크 안 한 체크박스(false)뿐
   blankRow: function (row) { return !(row || []).some(function (v) { return v !== '' && v != null && v !== false; }); },
@@ -2227,6 +2233,7 @@ var BookStore = {
     var query = ranges.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&') +
       '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER';
     var res = await rest.json('GET', Rest.SHEETS + encodeURIComponent(bookId) + '/values:batchGet?' + query);
+    if (!res || !Array.isArray(res.valueRanges)) throw new Error(BookStore.readFailMessage); // T4: TypeError 영어 문구 대신
     var problems = [];
     var fixes = [];
     function problem(tab, line, reason) { problems.push({ tab: tab, line: line, reason: reason }); }
@@ -2402,18 +2409,20 @@ var BookStore = {
       dupLines = dupLines || [];
       idLines = idLines || [];
       if (!spans.length && !dupLines.length && !idLines.length) return;
-      var sheetId = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-      var reqs = spans.map(function (sp) {
-        return { updateCells: { range: { sheetId: sheetId, startRowIndex: sp[0], endRowIndex: sp[1], startColumnIndex: 6, endColumnIndex: 7 }, fields: 'userEnteredValue,dataValidation' } };
+      await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+        var sheetId = await sheetIdOf(TABS.txns);
+        var reqs = spans.map(function (sp) {
+          return { updateCells: { range: { sheetId: sheetId, startRowIndex: sp[0], endRowIndex: sp[1], startColumnIndex: 6, endColumnIndex: 7 }, fields: 'userEnteredValue,dataValidation' } };
+        });
+        // 겹친 자동 기록 줄(시트 줄 번호): A:K 값을 비우고 G 체크박스(검사)를 지운다. A~E 입력 검사는 남긴다
+        dupLines.forEach(function (line) {
+          reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: line - 1, endRowIndex: line, startColumnIndex: 0, endColumnIndex: 11 }, fields: 'userEnteredValue' } });
+          reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: line - 1, endRowIndex: line, startColumnIndex: 6, endColumnIndex: 7 }, fields: 'dataValidation' } });
+        });
+        // 번호를 새로 받은 줄(시트에서 직접 넣은 줄): 값은 건드리지 않고 A~G 입력 검사(G 는 체크박스)만 건다
+        idLines.forEach(function (line) { reqs.push(BookStore.txnValidationRequest(sheetId, line)); });
+        return reqs;
       });
-      // 겹친 자동 기록 줄(시트 줄 번호): A:K 값을 비우고 G 체크박스(검사)를 지운다. A~E 입력 검사는 남긴다
-      dupLines.forEach(function (line) {
-        reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: line - 1, endRowIndex: line, startColumnIndex: 0, endColumnIndex: 11 }, fields: 'userEnteredValue' } });
-        reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: line - 1, endRowIndex: line, startColumnIndex: 6, endColumnIndex: 7 }, fields: 'dataValidation' } });
-      });
-      // 번호를 새로 받은 줄(시트에서 직접 넣은 줄): 값은 건드리지 않고 A~G 입력 검사(G 는 체크박스)만 건다
-      idLines.forEach(function (line) { reqs.push(BookStore.txnValidationRequest(sheetId, line)); });
-      await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs });
     } catch (e) { /* 정리는 덤이다. 다음에 다시 */ }
   },
 
@@ -2455,11 +2464,12 @@ var BookStore = {
       }
       return { values: values };
     });
-    var sheetId = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-    await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: [{ updateCells: {
-      range: { sheetId: sheetId, startRowIndex: 1, endRowIndex: 1 + rows.length, startColumnIndex: 0, endColumnIndex: width },
-      rows: rows, fields: 'userEnteredValue,dataValidation',
-    } }] }, { retry: false });
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+      return [{ updateCells: {
+        range: { sheetId: await sheetIdOf(TABS.txns), startRowIndex: 1, endRowIndex: 1 + rows.length, startColumnIndex: 0, endColumnIndex: width },
+        rows: rows, fields: 'userEnteredValue,dataValidation',
+      } }];
+    }, { retry: false });
     return { flipped: records.length };
   },
 
@@ -2497,17 +2507,33 @@ var BookStore = {
     return cache[title];
   },
 
+  /**
+   * 모든 쓰기(:batchUpdate)가 지나는 한 길. buildReqs(sheetIdOf) → 요청 배열 (sheetIdOf(탭 이름) → 탭 번호, 캐시를 쓴다). 빈 배열이면 보내지 않고 null.
+   * 탭 번호 캐시가 낡았으면(그사이 탭을 지우고 다시 만듦) Sheets 는 400 'No grid with id' 를 준다 — 이때 그 가계부의 캐시를 비우고
+   * buildReqs 를 다시 불러(탭 번호를 새로 읽음) **한 번만** 다시 보낸다 (T6). 400 은 아무것도 반영되지 않았으므로 retry:false 쓰기도 안전하다.
+   * buildReqs 는 두 번 불릴 수 있다: 탭 번호에 기대는 읽기(격자 줄 수 등)는 그 안에서 한다. opts 는 rest.json 에 그대로 (예: { retry: false })
+   */
+  batch: async function (rest, bookId, buildReqs, opts) {
+    var url = Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate';
+    var sheetIdOf = function (title) { return BookStore.sheetIdOf(rest, bookId, title); };
+    var reqs = await buildReqs(sheetIdOf);
+    if (!reqs || !reqs.length) return null;
+    try {
+      return await rest.json('POST', url, { requests: reqs }, opts);
+    } catch (e) {
+      if (!(e && e.status === 400 && /No grid with id/.test(String(e.detail || '')))) throw e;
+      delete BookStore.sheetIds_[bookId];
+      reqs = await buildReqs(sheetIdOf);
+      if (!reqs || !reqs.length) return null;
+      return await rest.json('POST', url, { requests: reqs }, opts);
+    }
+  },
+
   // 앱 번호(J열) → 줄 번호 (첫 줄이 이긴다). 쓰기 직전에 새로 읽는다
   txnRowsById: async function (rest, bookId) {
     var res = await rest.json('GET', Rest.SHEETS + encodeURIComponent(bookId) + '/values/' +
       encodeURIComponent(BookStore.q(TABS.txns, 'J:J')) + '?valueRenderOption=UNFORMATTED_VALUE');
-    var col = res.values || [];
-    var map = {};
-    for (var i = 1; i < col.length; i++) {
-      var id = col[i] && col[i][0] != null ? String(col[i][0]) : '';
-      if (id !== '' && !(id in map)) map[id] = i + 1;
-    }
-    return map;
+    return BookStore.idLines(res.values || []);
   },
 
   // 내역 A~G 칸의 입력 검사 — src/SheetSetup.js setupRequests 의 내역 규칙과 같게 둔다 (tests/c2-bookstore.test.js 가 비교한다).
@@ -2590,7 +2616,6 @@ var BookStore = {
     // 예산 없는 미래 달 손 기록은 막는다 (#70)
     var movesMonth = !existing || ymOf(existing.date) !== ymOf(v.date);
     if (movesMonth && futureMonthWithoutBudget(book, v.date, ctx.today)) throw new Error(NO_BUDGET_MONTH_TEXT);
-    var base = Rest.SHEETS + encodeURIComponent(bookId);
     if (!existing && Number(input.months) >= 2) {
       if (v.pay.kind !== '카드') throw new Error('할부는 카드일 때만 고를 수 있어요');
       if (v.type !== '지출') throw new Error('할부는 지출만 할 수 있어요');
@@ -2598,30 +2623,34 @@ var BookStore = {
         BookStore.installIds(input.id, Number(input.months)));
       // 쓰기 직전에 정보 I:L 을 다시 읽어 마지막 내용 줄 바로 아래에 묶음 줄을 붙인다. 회차 줄(내역)과 묶음 줄(정보)은 한 번의 batchUpdate 로 같이 들어간다
       var lastLine = Math.max(1, BookStore.lastLineOf((await BookStore.readValues(rest, bookId, [BookStore.q(TABS.info, 'I:L')]))[0]));
-      var txSheet = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-      var infoSheet = await BookStore.sheetIdOf(rest, bookId, TABS.info);
-      var reqs = [BookStore.appendTxnsRequest(txSheet, split.txns)];
-      reqs.push(BookStore.infoRowsRequest(infoSheet, lastLine + 1, [BookStore.installToRow(split.install)]));
-      reqs = await BookStore.withInfoGrid(rest, bookId, infoSheet, reqs);
-      await rest.json('POST', base + ':batchUpdate', { requests: reqs }, { retry: false });
+      await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+        var infoSheet = await sheetIdOf(TABS.info);
+        var reqs = [BookStore.appendTxnsRequest(await sheetIdOf(TABS.txns), split.txns)];
+        reqs.push(BookStore.infoRowsRequest(infoSheet, lastLine + 1, [BookStore.installToRow(split.install)]));
+        return BookStore.withInfoGrid(rest, bookId, infoSheet, reqs);
+      }, { retry: false });
       return { txns: split.txns, install: split.install };
     }
     if (existing) {
       var updated = { id: existing.id, date: v.date, type: v.type, category: v.category, payMethod: v.payMethod,
         amount: v.amount, memo: v.memo, canceled: existing.canceled, inst: existing.inst, auto: existing.auto };
+      // 탭 번호를 먼저 구해 둔다 (#41): 번호 열(J) 읽기와 쓰기 사이를 줄인다 (첫 저장이면 그 사이에 탭 목록 읽기가 끼지 않게)
+      await BookStore.sheetIdOf(rest, bookId, TABS.txns);
       var rows = await BookStore.txnRowsById(rest, bookId);
       if (!(updated.id in rows)) throw new Error(BookStore.notFoundMessage);
       var r = rows[updated.id];
       // A:K 한 번에, J(앱 번호)에 같은 id를 다시 쓴다 — 다른 기기가 그 줄을 막 지웠어도 번호 없는 줄이 생기지 않는다 (I2).
       // 새 줄과 같이 칸마다 입력 검사·G 체크박스도 함께 건다 (시트에서 직접 넣은 줄은 그것이 없다)
-      var editSheet = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-      await rest.json('POST', base + ':batchUpdate', { requests: [BookStore.txnRowRequest(editSheet, r, updated)] });
+      await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+        return [BookStore.txnRowRequest(await sheetIdOf(TABS.txns), r, updated)];
+      });
       return { txns: [updated], install: null };
     }
     var txn = { id: input.id || newId(), date: v.date, type: v.type, category: v.category, payMethod: v.payMethod,
       amount: v.amount, memo: v.memo, canceled: false, inst: '', auto: false };
-    var sheetId = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-    await rest.json('POST', base + ':batchUpdate', { requests: [BookStore.appendTxnsRequest(sheetId, [txn])] }, { retry: false });
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+      return [BookStore.appendTxnsRequest(await sheetIdOf(TABS.txns), [txn])];
+    }, { retry: false });
     return { txns: [txn], install: null };
   },
 
@@ -2737,34 +2766,36 @@ var BookStore = {
       if (!(id in rows)) throw new Error(BookStore.notFoundMessage);
       if (lines.indexOf(rows[id]) < 0) lines.push(rows[id]);
     });
-    // values:batchClear 는 G열 입력 검사를 못 지운다 → updateCells 로 A:K 값만 비우고(A~E 검사는 살린다), G열 체크박스 검사는 따로 지운다
-    var sheetId = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-    var reqs = [];
-    lines.forEach(function (r) {
-      reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 0, endColumnIndex: 11 }, fields: 'userEnteredValue' } });
-    });
-    lines.forEach(function (r) {
-      reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 6, endColumnIndex: 7 }, fields: 'dataValidation' } });
-    });
     // 묶음은 쓰기 직전에 새로 읽은 정보 I2:L 로 만든다 (그사이 다른 기기가 넣거나 지운 묶음 줄을 덮지 않게)
     var infoRaw = (await BookStore.readValues(rest, bookId, [BookStore.q(TABS.info, 'I2:L')]))[0];
     var fresh = BookStore.parseInstallRows(infoRaw);
     var affected = fresh.filter(function (x) {
       return x.txnIds.some(function (id) { return ids.indexOf(id) >= 0; });
     }).map(function (x) { return { id: x.id, title: x.title, months: x.months, txnIds: x.txnIds.slice() }; });
-    var renumbered = [];
+    var renumbered = [], rest2 = null;
     if (affected.length) {
-      var rest2 = dropFromInstalls(fresh, ids);
+      rest2 = dropFromInstalls(fresh, ids);
       var affectedIds = affected.map(function (x) { return x.id; });
       var left = book.txns.filter(function (t) { return ids.indexOf(t.id) < 0; });
       renumbered = renumberInstalls(left, rest2.filter(function (x) { return affectedIds.indexOf(x.id) >= 0; }));
-      var infoSheet = await BookStore.sheetIdOf(rest, bookId, TABS.info);
-      var rw = BookStore.installsRewriteRequest(infoSheet, rest2, BookStore.lastLineOf(infoRaw));
-      if (rw) reqs.push(rw);
-      BookStore.renumberRequests(sheetId, renumbered, rows).forEach(function (q) { reqs.push(q); });
     }
-    reqs = await BookStore.withInfoGrid(rest, bookId, await BookStore.sheetIdOf(rest, bookId, TABS.info), reqs);
-    await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs });
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+      // values:batchClear 는 G열 입력 검사를 못 지운다 → updateCells 로 A:K 값만 비우고(A~E 검사는 살린다), G열 체크박스 검사는 따로 지운다
+      var sheetId = await sheetIdOf(TABS.txns), infoSheet = await sheetIdOf(TABS.info);
+      var reqs = [];
+      lines.forEach(function (r) {
+        reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 0, endColumnIndex: 11 }, fields: 'userEnteredValue' } });
+      });
+      lines.forEach(function (r) {
+        reqs.push({ updateCells: { range: { sheetId: sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 6, endColumnIndex: 7 }, fields: 'dataValidation' } });
+      });
+      if (rest2) {
+        var rw = BookStore.installsRewriteRequest(infoSheet, rest2, BookStore.lastLineOf(infoRaw));
+        if (rw) reqs.push(rw);
+        BookStore.renumberRequests(sheetId, renumbered, rows).forEach(function (q) { reqs.push(q); });
+      }
+      return BookStore.withInfoGrid(rest, bookId, infoSheet, reqs);
+    });
     return { removed: removed, installs: affected, renumbered: renumbered };
   },
 
@@ -2800,22 +2831,20 @@ var BookStore = {
     var freshIds = {};
     fresh = fresh.map(function (t) { freshIds[t.id] = true; return fix[t.id] || t; }); // 새 줄은 다시 센 모습으로 바로 들어간다
     var existingFix = renumbered.filter(function (t) { return !freshIds[t.id]; });
-    var reqs = [];
-    var sheetId = null;
-    if (fresh.length || existingFix.length) sheetId = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-    if (fresh.length) reqs.push(BookStore.appendTxnsRequest(sheetId, fresh));
-    if (touched) {
-      var infoSheet = await BookStore.sheetIdOf(rest, bookId, TABS.info);
-      var rw = BookStore.installsRewriteRequest(infoSheet, list, BookStore.lastLineOf(infoRaw));
-      if (rw) reqs.push(rw);
-    }
-    if (existingFix.length) {
-      var rows = await BookStore.txnRowsById(rest, bookId);
-      BookStore.renumberRequests(sheetId, existingFix, rows).forEach(function (q) { reqs.push(q); });
-    }
-    if (!reqs.length) return true;
-    reqs = await BookStore.withInfoGrid(rest, bookId, await BookStore.sheetIdOf(rest, bookId, TABS.info), reqs);
-    await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs }, { retry: false });
+    if (!fresh.length && !touched && !existingFix.length) return true; // 쓸 것이 없다 (이미 다 있다)
+    var rows = existingFix.length ? await BookStore.txnRowsById(rest, bookId) : null;
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+      var reqs = [];
+      var sheetId = fresh.length || existingFix.length ? await sheetIdOf(TABS.txns) : null;
+      var infoSheet = await sheetIdOf(TABS.info);
+      if (fresh.length) reqs.push(BookStore.appendTxnsRequest(sheetId, fresh));
+      if (touched) {
+        var rw = BookStore.installsRewriteRequest(infoSheet, list, BookStore.lastLineOf(infoRaw));
+        if (rw) reqs.push(rw);
+      }
+      if (rows) BookStore.renumberRequests(sheetId, existingFix, rows).forEach(function (q) { reqs.push(q); });
+      return reqs.length ? BookStore.withInfoGrid(rest, bookId, infoSheet, reqs) : reqs;
+    }, { retry: false });
     return true;
   },
 
@@ -2888,36 +2917,39 @@ var BookStore = {
     txns.forEach(function (t) { if (!(t.id in txnLines)) throw new Error(BookStore.notFoundMessage); });
     rules.forEach(function (r) { if (!(r.id in ruleLines)) throw new Error(BookStore.notFoundMessage); });
     BookStore.checkListBase(book, ch, got);
-    var reqs = [];
     var cell = BookStore.cellOf;
     function pad(rows, used, width) {
       var out = rows.slice();
       while (out.length < used) { var b = []; for (var c = 0; c < width; c++) b.push({}); out.push(b); }
       return out;
     }
-    if (txns.length) {
-      var txnSheet = await BookStore.sheetIdOf(rest, bookId, T.txns);
-      txns.forEach(function (t) { // 수정·다시 센 줄과 같은 모양: J 에 같은 번호, K 빈칸
-        reqs.push(BookStore.txnRowRequest(txnSheet, txnLines[t.id], t));
-      });
-    }
-    if (rules.length || ch.categories || ch.payMethods) var setSheet = await BookStore.sheetIdOf(rest, bookId, T.settings);
-    rules.forEach(function (r) { reqs.push(BookStore.rowsRequest(setSheet, ruleLines[r.id], 10, 26, [ruleToRow(r).map(cell)])); });
-    if (ch.budgets) {
-      var budSheet = await BookStore.sheetIdOf(rest, bookId, T.budgets);
-      var brows = ch.budgets.map(function (b, i) { return budgetToRow(b).map(cell).concat(budgetFormulas(i + 2).map(BookStore.formulaCell)); });
-      brows = pad(brows, BookStore.lastLineOf(got[2]), 16);
-      if (brows.length) reqs.push(BookStore.rowsRequest(budSheet, 2, 0, 16, brows));
-    }
-    if (ch.categories) {
-      var crows = pad(ch.categories.map(function (c) { return categoryToRow(c).map(cell); }), BookStore.lastLineOf(got[3]), 5);
-      if (crows.length) reqs.push(BookStore.rowsRequest(setSheet, 2, 0, 5, crows));
-    }
-    if (ch.payMethods) {
-      var prows = pad(ch.payMethods.map(function (p) { return payToRow(p).map(cell); }), BookStore.lastLineOf(got[4]), 3);
-      if (prows.length) reqs.push(BookStore.rowsRequest(setSheet, 2, 6, 9, prows));
-    }
-    if (reqs.length) await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs }, { retry: false });
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) {
+      var reqs = [];
+      var setSheet = null; // 설정 탭 번호 (규칙·카테고리·결제 수단을 쓸 때만 구한다)
+      if (txns.length) {
+        var txnSheet = await sheetIdOf(T.txns);
+        txns.forEach(function (t) { // 수정·다시 센 줄과 같은 모양: J 에 같은 번호, K 빈칸
+          reqs.push(BookStore.txnRowRequest(txnSheet, txnLines[t.id], t));
+        });
+      }
+      if (rules.length || ch.categories || ch.payMethods) setSheet = await sheetIdOf(T.settings);
+      rules.forEach(function (r) { reqs.push(BookStore.rowsRequest(setSheet, ruleLines[r.id], 10, 26, [ruleToRow(r).map(cell)])); });
+      if (ch.budgets) {
+        var budSheet = await sheetIdOf(T.budgets);
+        var brows = ch.budgets.map(function (b, i) { return budgetToRow(b).map(cell).concat(budgetFormulas(i + 2).map(BookStore.formulaCell)); });
+        brows = pad(brows, BookStore.lastLineOf(got[2]), 16);
+        if (brows.length) reqs.push(BookStore.rowsRequest(budSheet, 2, 0, 16, brows));
+      }
+      if (ch.categories) {
+        var crows = pad(ch.categories.map(function (c) { return categoryToRow(c).map(cell); }), BookStore.lastLineOf(got[3]), 5);
+        if (crows.length) reqs.push(BookStore.rowsRequest(setSheet, 2, 0, 5, crows));
+      }
+      if (ch.payMethods) {
+        var prows = pad(ch.payMethods.map(function (p) { return payToRow(p).map(cell); }), BookStore.lastLineOf(got[4]), 3);
+        if (prows.length) reqs.push(BookStore.rowsRequest(setSheet, 2, 6, 9, prows));
+      }
+      return reqs;
+    }, { retry: false });
     function merge(list, changed) {
       var map = {};
       (changed || []).forEach(function (x) { map[x.id] = x; });
@@ -3004,30 +3036,32 @@ var BookStore = {
    */
   writeReportTabs: async function (rest, bookId, infoRow) {
     var R = ReportTabs;
-    var meta = await rest.json('GET', Rest.SHEETS + encodeURIComponent(bookId) + '?fields=' +
-      encodeURIComponent('sheets(properties(sheetId,title),conditionalFormats(ranges(sheetId)))'));
-    var ids = {}, rules = {};
-    (meta.sheets || []).forEach(function (sh) {
-      ids[sh.properties.title] = sh.properties.sheetId;
-      rules[sh.properties.title] = (sh.conditionalFormats || []).length;
-    });
-    [TABS.month, TABS.yearly, TABS.txns, TABS.budgets, TABS.settings, TABS.info].forEach(function (t) {
-      if (!(t in ids)) throw new Error('탭을 찾을 수 없어요: ' + t);
-    });
-    var info = ids[TABS.info];
     var line = infoRow || 0;
-    if (!line) {
-      var rows = (await BookStore.readValues(rest, bookId, [BookStore.q(TABS.info, 'A1:B')]))[0];
-      rows.forEach(function (r, i) { if (i > 0 && r && r[0] === R.INFO_KEY) line = i + 1; });
-      if (!line) line = BookStore.lastLineOf(rows) + 1;
-    }
-    var reqs = []
-      .concat(R.tabRequests(ids[TABS.month], 'month', rules[TABS.month]))
-      .concat(R.tabRequests(ids[TABS.yearly], 'yearly', rules[TABS.yearly]))
-      .concat(R.dataHeaderRequests(ids));
-    reqs.push(BookStore.rowsRequest(info, line, 0, 2, [[R.INFO_KEY, R.REPORT_VERSION].map(BookStore.cellOf)]));
-    reqs = await BookStore.withInfoGrid(rest, bookId, info, reqs);
-    await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs }, { retry: false });
+    // 탭 번호·조건부 서식 개수는 매번 새로 읽으므로 캐시(sheetIdOf)를 쓰지 않는다. 다시 보낼 때(batch)도 새로 읽는다
+    await BookStore.batch(rest, bookId, async function () {
+      var meta = await rest.json('GET', Rest.SHEETS + encodeURIComponent(bookId) + '?fields=' +
+        encodeURIComponent('sheets(properties(sheetId,title),conditionalFormats(ranges(sheetId)))'));
+      var ids = {}, rules = {};
+      (meta.sheets || []).forEach(function (sh) {
+        ids[sh.properties.title] = sh.properties.sheetId;
+        rules[sh.properties.title] = (sh.conditionalFormats || []).length;
+      });
+      [TABS.month, TABS.yearly, TABS.txns, TABS.budgets, TABS.settings, TABS.info].forEach(function (t) {
+        if (!(t in ids)) throw new Error('탭을 찾을 수 없어요: ' + t);
+      });
+      var info = ids[TABS.info];
+      if (!line) {
+        var rows = (await BookStore.readValues(rest, bookId, [BookStore.q(TABS.info, 'A1:B')]))[0];
+        rows.forEach(function (r, i) { if (i > 0 && r && r[0] === R.INFO_KEY) line = i + 1; });
+        if (!line) line = BookStore.lastLineOf(rows) + 1;
+      }
+      var reqs = []
+        .concat(R.tabRequests(ids[TABS.month], 'month', rules[TABS.month]))
+        .concat(R.tabRequests(ids[TABS.yearly], 'yearly', rules[TABS.yearly]))
+        .concat(R.dataHeaderRequests(ids));
+      reqs.push(BookStore.rowsRequest(info, line, 0, 2, [[R.INFO_KEY, R.REPORT_VERSION].map(BookStore.cellOf)]));
+      return BookStore.withInfoGrid(rest, bookId, info, reqs);
+    }, { retry: false });
   },
 
   /**
@@ -3121,20 +3155,20 @@ var AutoFill = {
     var out = AutoFill.plan(loaded.book, today, BookStore.nowKST());
     if (!out.txns.length) return { added: [] };
     var lastLine = Math.max(1, BookStore.lastLineOf((await BookStore.readValues(rest, bookId, [BookStore.q(TABS.info, 'D:G')]))[0]));
-    var txSheet = await BookStore.sheetIdOf(rest, bookId, TABS.txns);
-    var infoSheet = await BookStore.sheetIdOf(rest, bookId, TABS.info);
     var logRows = out.logs.map(function (l) {
       return { values: [l.ruleId, toSerial(l.date), l.txnId, l.ranAt].map(BookStore.cellOf) };
     });
-    var reqs = [
-      BookStore.appendTxnsRequest(txSheet, out.txns),
-      { updateCells: {
-        range: { sheetId: infoSheet, startRowIndex: lastLine, endRowIndex: lastLine + logRows.length, startColumnIndex: 3, endColumnIndex: 7 },
-        rows: logRows, fields: 'userEnteredValue',
-      } },
-    ];
-    reqs = await BookStore.withInfoGrid(rest, bookId, infoSheet, reqs); // 로그가 격자 끝에 닿았으면 줄을 늘리는 요청을 맨 앞에
-    await rest.json('POST', Rest.SHEETS + encodeURIComponent(bookId) + ':batchUpdate', { requests: reqs }, { retry: false });
+    await BookStore.batch(rest, bookId, async function (sheetIdOf) { // 쓰기 공용 길 (탭 번호가 낡았으면 한 번 다시)
+      var infoSheet = await sheetIdOf(TABS.info);
+      var reqs = [
+        BookStore.appendTxnsRequest(await sheetIdOf(TABS.txns), out.txns),
+        { updateCells: {
+          range: { sheetId: infoSheet, startRowIndex: lastLine, endRowIndex: lastLine + logRows.length, startColumnIndex: 3, endColumnIndex: 7 },
+          rows: logRows, fields: 'userEnteredValue',
+        } },
+      ];
+      return BookStore.withInfoGrid(rest, bookId, infoSheet, reqs); // 로그가 격자 끝에 닿았으면 줄을 늘리는 요청을 맨 앞에
+    }, { retry: false });
     return { added: out.txns };
   },
 };
@@ -3154,6 +3188,9 @@ var Bridge = {
   OFFLINE: '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요',
   HANDLED: ['api_bootstrap', 'api_load', 'api_saveTxn', 'api_deleteTxns', 'api_restoreTxns', 'api_saveCategory', 'api_deleteCategory', 'api_reorderCategories', 'api_setHomeHint', 'api_connectBook', 'api_setOnboard', 'api_savePrefs'],
   TIMES_KEEP: 20,
+  // 옛 목록(카테고리·결제 수단)을 쓰는 창의 제목 (#sheet h3). 최신 목록을 넣을 때 이 창과 ' 지우기'로 끝나는 창만 닫는다 (#44).
+  // 메모·날짜·끝 날짜·기간·가계부 이름·시작 링크 창은 목록과 상관없어 그대로 둔다
+  STALE_SHEETS: ['카테고리', '결제 수단', '결제 수단 추가'],
   // 기기 저장본(moa_book) 형식. 2: 내역 순서가 "앞 = 최근 입력"(작업 18). 1 은 옛 순서라 빠른 길에서 받지 않는다
   BOOK_FORMAT: 2,
   // #114: false = 열 때 저장본을 먼저 보이지 않고 로딩 화면 → 최신. true 면 빠른 길(작업 12)
@@ -3362,20 +3399,36 @@ var Bridge = {
       throw new Error(msg + ' · 다른 기기에서 목록이 바뀌어 최신 목록을 불러왔어요'); // 앞부분이 Record.html RECORD_INPUT_ERRORS 와 맞아 이유가 그대로 보인다
     }
 
+    // 열린 창이 옛 목록을 쓰는 창인가: 열려 있고(App._sheetOpen — 닫혀도 h3 글자는 남을 수 있다) 제목이 STALE_SHEETS 이거나 ' 지우기'로 끝남
+    function staleSheetOpen(App) {
+      if (typeof App._sheetOpen !== 'function' || !App._sheetOpen()) return false;
+      var title = '';
+      try {
+        var el = win.document && win.document.getElementById('sheet');
+        var h = el && el.querySelector('h3');
+        title = h ? String(h.textContent || '') : '';
+      } catch (e) { return false; }
+      return Bridge.STALE_SHEETS.indexOf(title) >= 0 || / 지우기$/.test(title);
+    }
+
     // 최신 book 을 기기 저장본과 열린 화면에 넣는다 (#115·I4 공통)
-    // 열린 창(지우기·고르기)은 옛 목록 기준이라 닫는다 — 그대로 다시 그리면 없는 이름을 찾다 멈춘다(관문 2 실기: '지우는 중…' 그대로).
-    // 편집 화면의 카테고리·결제 수단이 최신 목록에 없으면 목록 화면으로 돌아간다
+    // 맨 먼저 진행 중인 뒤 읽기를 버린다 (늦게 끝난 읽기가 최신 목록을 덮지 않게).
+    // 옛 목록을 쓰는 창(지우기·고르기)만 닫는다 — 그대로 다시 그리면 없는 이름을 찾다 멈춘다(관문 2 실기: '지우는 중…' 그대로). 메모·날짜 같은 창은 둔다.
+    // 편집 화면의 카테고리·결제 수단이 최신 목록에 없으면 목록 화면으로 돌아가고 맨 위로 올린다 (App.back 과 같게)
     function showLatest(s, b) {
       storeBook(s, b);
       try {
         var App = win.App;
         if (!App || !App.state) return;
+        if (typeof App.invalidateLoads === 'function') App.invalidateLoads();
         App.state.book = b;
-        if (typeof App.closeSheet === 'function') App.closeSheet();
+        if (staleSheetOpen(App) && typeof App.closeSheet === 'function') App.closeSheet();
         var top = Array.isArray(App.stack) ? App.stack[App.stack.length - 1] : null;
         var list = top && top.params && top.params.name ? (top.name === 'catEdit' ? b.categories : top.name === 'payEdit' ? b.payMethods : null) : null;
-        if (list && !list.some(function (x) { return x.name === top.params.name; })) App.stack.pop();
+        var popped = false;
+        if (list && !list.some(function (x) { return x.name === top.params.name; })) { App.stack.pop(); popped = true; }
         if (typeof App.render === 'function') App.render();
+        if (popped && typeof win.scrollTo === 'function') win.scrollTo(0, 0);
       } catch (x) { /* 무시 */ }
     }
 
@@ -3472,7 +3525,8 @@ var Bridge = {
       }, 0);
     }
 
-    // 리포트 탭 수식 다시 쓰기 (작업 22, 설계 §5-4): 구매자 기기에서, 새로 읽은 가계부의 리포트 버전이 지금 수식 버전과 다를 때만, READY 뒤 뒤에서 한 번.
+    // 리포트 탭 수식 다시 쓰기 (작업 22, 설계 §5-4): 구매자 기기에서, 새로 읽은 가계부의 리포트 버전 번호가 이 묶음의 것보다 작을 때만, READY 뒤 뒤에서 한 번.
+    // 번호로 비교한다 (M1): 사이트 캐시로 옛 묶음을 받은 기기가 이미 새 버전인 가계부를 옛 수식으로 되돌리지 않게.
     // 목록(카테고리·결제 수단)이 바뀌어도 수식이 설정 탭을 읽으므로 다시 쓰지 않는다. 가족·버전 같음 → 요청 0번.
     // 한 화면에서 한 번만 시도한다 (실패는 log('report') 만 — 다음 열기에 다시). 반드시 gate() 가 새로 확인한 세션과 막 읽은 book 으로 부른다
     var reportVersion = deps.reportVersion || (typeof ReportTabs !== 'undefined' ? ReportTabs.REPORT_VERSION : null);
@@ -3480,7 +3534,7 @@ var Bridge = {
     function scheduleReport(s, book) {
       if (reportTried || !reportVersion || !s || !s.bookId || !book || !book.info || typeof store.writeReportTabs !== 'function') return;
       if (s.role !== 'buyer') return; // 구매자(라이선스 보유자) 기기만. 정보 탭 소유자 글자는 시험용 사본에서 판매자 계정이라 믿지 않는다
-      if (book.info.reportVersion === reportVersion) return;
+      if (ReportTabs.versionNumber(book.info.reportVersion) >= ReportTabs.versionNumber(reportVersion)) return;
       reportTried = true;
       var row = book.info._reportRow || 0;
       var later = typeof win.setTimeout === 'function' ? win.setTimeout.bind(win) : setTimeout;
