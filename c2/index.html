@@ -1152,7 +1152,7 @@ var C2 = {
 };
 
 ;
-C2.VERSION = '960fd97-202701020030';
+C2.VERSION = '1fd13af-202701020058';
 ;
 /**
  * [순수] 라이선스 레코드 규칙.
@@ -4800,6 +4800,58 @@ var BackHistory = {
     win.google.script = win.google.script || {};
     win.google.script.history = api;
     return api;
+  }
+};
+
+;
+// 키보드에 가린 입력칸을 보이는 곳으로 (관문 3a 실기 2027-01-02).
+// 화면(src/ui/Budget.html budReveal)은 보이는 영역이 바뀔 때마다 바로 스크롤한다. 지금 앱은 iframe 안이라 그 알림이 오지 않았지만,
+// C-2 는 맨 위 페이지라 스크롤 → iPhone 이 보이는 영역을 되돌리며 알림 → 또 스크롤 … 이 매 프레임 되풀이돼 화면이 흔들린다.
+// 그래서 전역 budReveal 을 바꿔 끼운다: 알림이 멈춘 뒤 한 번 보고, 가려져 있을 때만 옮기고, 한 칸에 많아야 두 번.
+// 화면 스크립트가 모두 실린 뒤에 설치해야 한다 (scripts/build-c2.js 가 </body> 바로 앞에 넣는다).
+var Reveal = {
+  SETTLE_MS: 250, // 마지막 알림 뒤 이만큼 조용하면 키보드가 멈춘 것으로 본다
+  MAX: 2,         // 한 칸을 누르고 있는 동안 옮기는 횟수의 끝 (되풀이를 끊는다)
+  PAD: 12,
+
+  install: function (win) {
+    var vv = win.visualViewport, doc = win.document;
+    if (!vv || typeof win.budReveal !== 'function') return;
+    var cur = null, moved = 0, done = false, doneH = 0, timer = null;
+
+    // 보이는 영역 = visualViewport. 아래 고정 버튼이 그 안에 떠 있으면 그 위까지
+    function hiddenBy(input) {
+      var row = (input.closest && input.closest('.field-row')) || input;
+      var top = vv.offsetTop || 0, bottom = top + vv.height;
+      var bar = doc.querySelector('#app .bottom-btn');
+      if (bar) { var bt = bar.getBoundingClientRect().top; if (bt > top && bt < bottom) bottom = bt; }
+      var r = row.getBoundingClientRect();
+      if (r.top >= top + Reveal.PAD && r.bottom <= bottom - Reveal.PAD) return 0;
+      return r.top - (top + Math.max(Reveal.PAD, (bottom - top - r.height) / 2));
+    }
+
+    function look() {
+      timer = null;
+      if (!cur || doc.activeElement !== cur) return;
+      var dy = hiddenBy(cur);
+      if (!dy || moved >= Reveal.MAX) { done = true; doneH = vv.height; return; } // 보이면 끝: 그 뒤 손으로 움직인 것을 되돌리지 않는다
+      moved++;
+      win.scrollBy(0, dy);
+      wait(); // 옮긴 자리를 한 번 더 본다
+    }
+
+    function wait() {
+      if (timer) win.clearTimeout(timer);
+      timer = win.setTimeout(look, Reveal.SETTLE_MS);
+    }
+
+    win.budReveal = function (input) {
+      if (input !== cur) { cur = input; moved = 0; done = false; }
+      if (done && moved < Reveal.MAX && Math.abs(vv.height - doneH) > 80) done = false; // 다 봤다고 여긴 뒤에야 키보드가 올라왔다
+      if (!done) wait();
+    };
+    // 칸을 떠나면 잊는다: 같은 칸을 다시 눌러도 다시 본다
+    doc.addEventListener('focusout', function () { cur = null; });
   }
 };
 
@@ -11996,5 +12048,6 @@ App.actions.rpApply = function () {
 </script>
 
   <script>App.boot();</script>
+<script>Reveal.install(window);</script>
 </body>
 </html>
