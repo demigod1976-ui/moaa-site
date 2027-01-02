@@ -97,6 +97,8 @@
     --toast-bg: #20352a;    /* 토스트 바탕 (밝게=본문색, 다크=카드보다 밝은 면) */
     --seg-on: #ffffff;      /* 두 칸 선택에서 고른 칸 */
     --report-1: #557a5f; --report-2: #a9c09a; --report-3: #e7b994; --report-4: #b5bad3; --report-5: #d9d8d0; /* 리포트 도넛 색 */
+    --brand-a1: #5b8a69; --brand-a2: #2f5a41; --brand-b1: #a9c69d; --brand-b2: #7ba27e; --brand-shade: rgba(13,36,24,.34); /* 브랜드 표시 앞·뒤 아치, 겹친 그림자 (#119) */
+    --icon-1: #4a7c5d; --icon-2: #1f4430; --icon-a1: #fbfaf0; --icon-a2: #dfe8d0; --icon-b1: #b9d0a8; --icon-b2: #7fa681; --icon-shade: rgba(13,36,24,.34); /* 홈 화면 아이콘 그림 (톤·다크와 상관없이 같다) */
     --r-card: 22px; --r-btn: 16px; --r-pill: 99px;
     --font: "Noto Sans KR", -apple-system, "Apple SD Gothic Neo", sans-serif;
   }
@@ -104,6 +106,7 @@
   /* ===== 색깔 톤 4세트 (#83) — html[data-tone]. 없거나 forest = 위 :root(숲). 값 출처: prototype/l4/tones.css ===== */
 /* 모래 — 베이지·브라운. 종이 가계부 느낌 */
 html[data-tone="sand"]:root {
+  --brand-shade: rgba(58,34,12,.34); --brand-a1: #a9825a; --brand-a2: #74502f; --brand-b1: #dcc19c; --brand-b2: #b8946a;
   --bg: #f7f2ea; --card: #fffdf9; --soft: #efe3d0; --soft-2: #f6ede0; --note: #efe8dc;
   --ink: #3a2e23; --sub: #887d72; --green: #82592f; --primary: #7d5631;
   --track: #ece5da; --line: #ece6dc; --page-edge: #ddd6cb; --bg-clear: rgba(247,242,234,0); --scrim: rgba(58,46,35,.3);
@@ -114,6 +117,7 @@ html[data-tone="sand"]:root {
 
 /* 바다 — 파랑·남색. 차분하고 깔끔한 느낌 */
 html[data-tone="sea"]:root {
+  --brand-shade: rgba(14,36,70,.34); --brand-a1: #5a88b8; --brand-a2: #2f5a8a; --brand-b1: #a6c4e2; --brand-b2: #789fc8;
   --bg: #f2f5f8; --card: #ffffff; --soft: #dce7f3; --soft-2: #eaf1f8; --note: #e8ecf1;
   --ink: #1f2d3c; --sub: #74808c; --green: #335f8c; --primary: #2f5f8f;
   --track: #e2e8ee; --line: #e5e9ee; --page-edge: #d5dbe2; --bg-clear: rgba(242,245,248,0); --scrim: rgba(31,45,60,.3);
@@ -124,6 +128,7 @@ html[data-tone="sea"]:root {
 
 /* 라벤더 — 보라. 부드럽고 산뜻한 느낌 (분홍·빨강 계열은 초과 색과 헷갈려 뺌) */
 html[data-tone="lavender"]:root {
+  --brand-shade: rgba(40,26,88,.34); --brand-a1: #8878c2; --brand-a2: #574891; --brand-b1: #c2b6e4; --brand-b2: #9788cb;
   --bg: #f5f3f8; --card: #ffffff; --soft: #e6e0f2; --soft-2: #f0ecf7; --note: #ece9f0;
   --ink: #2c2640; --sub: #7f7a8c; --green: #5e4f92; --primary: #5f4f96;
   --track: #e7e4ee; --line: #e9e6ee; --page-edge: #dad6e2; --bg-clear: rgba(245,243,248,0); --scrim: rgba(44,38,64,.3);
@@ -144,6 +149,7 @@ html[data-scheme="dark"]:root {
 }
 html[data-scheme="dark"]:root:not([data-tone]),
 html[data-scheme="dark"][data-tone="forest"]:root {
+  --brand-a1: #fbfaf0; --brand-a2: #dfe8d0; --brand-b1: #b9d0a8; --brand-b2: #7fa681;
   --bg: #232b28; --card: #2f3934; --soft: #384f41; --soft-2: #33443a; --note: #363e39;
   --ink: #e3ebe5; --sub: #a3b0a9; --green: #9edcb2; --primary: #3f7c56;
   --track: #414c46; --line: #3f4843; --page-edge: #181e1b; --bg-clear: rgba(35,43,40,0);
@@ -153,6 +159,7 @@ html[data-scheme="dark"][data-tone="forest"]:root {
   --toast-bg: #47554e;
 }
 html[data-scheme="dark"][data-tone="sand"]:root {
+  --brand-a1: #fdf8ef; --brand-a2: #ecdcc4; --brand-b1: #d9bd98; --brand-b2: #a98558;
   --bg: #2a2621; --card: #38322c; --soft: #524537; --soft-2: #423a31; --note: #3f3932;
   --ink: #efe6da; --sub: #b3a89b; --green: #f2c897; --primary: #8a623a;
   --track: #4c443c; --line: #494139; --page-edge: #1d1a17; --bg-clear: rgba(42,38,33,0);
@@ -162,6 +169,7 @@ html[data-scheme="dark"][data-tone="sand"]:root {
   --seg-on: #524c46;
 }
 html[data-scheme="dark"][data-tone="sea"]:root {
+  --brand-a1: #f7fafd; --brand-a2: #d3e1f0; --brand-b1: #a6c4e2; --brand-b2: #6f97c2;
   --bg: #22272d; --card: #2e3640; --soft: #374a5f; --soft-2: #313e4d; --note: #343b45;
   --ink: #e2e9f1; --sub: #a1aebb; --green: #a1cafa; --primary: #3a6da3;
   --track: #3f4954; --line: #3d4751; --page-edge: #181b1f; --bg-clear: rgba(34,39,45,0);
@@ -171,6 +179,7 @@ html[data-scheme="dark"][data-tone="sea"]:root {
   --seg-on: #48505a;
 }
 html[data-scheme="dark"][data-tone="lavender"]:root {
+  --brand-a1: #faf8fe; --brand-a2: #dfd8f0; --brand-b1: #c2b6e4; --brand-b2: #8d7ec4;
   --bg: #26242d; --card: #34313d; --soft: #47405e; --soft-2: #3c374c; --note: #393641;
   --ink: #e8e4f2; --sub: #aba6b9; --green: #cabaff; --primary: #6a59a8;
   --track: #474352; --line: #44404f; --page-edge: #1a191f; --bg-clear: rgba(38,36,45,0);
@@ -1013,6 +1022,22 @@ html[data-scheme="dark"][data-tone="lavender"]:root {
     .rl-edit .rows { margin-top: 4px; }
     .rl-acts { margin-top: 0; }
   }
+  /* ===== 브랜드 표시 '두 아치' (피드백 119, 시안 prototype/icon/compare2.png 2번) ===== */
+  /* 색 토큰(--brand-*)은 위 톤 블록에 있다. a = 앞 아치, b = 뒤 아치. 그림은 CSS mask 라 색만 톤·다크를 따른다. 쓰는 법: <span class="moa-mark" aria-hidden="true"></span> */
+  .moa-mark { position: relative; display: block; flex: none; width: 104px; aspect-ratio: 350 / 269; }
+  .moa-mark::before, .moa-mark::after { content: ""; position: absolute; inset: 0; }
+  /* 뒤 아치: 앞 아치가 드리운 그림자는 뒤 아치 위에만 */
+  .moa-mark::before { background: radial-gradient(ellipse 40% 52% at 33.5% 41%, var(--brand-shade) 77%, transparent 100%), linear-gradient(160deg, var(--brand-b1), var(--brand-b2));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='81 124 350 269'%3E%3Cpath d='M256 352V232a67 67 0 0 1 134 0V352' fill='none' stroke='black' stroke-width='82' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='81 124 350 269'%3E%3Cpath d='M256 352V232a67 67 0 0 1 134 0V352' fill='none' stroke='black' stroke-width='82' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  .moa-mark::after { background: linear-gradient(160deg, var(--brand-a1), var(--brand-a2));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='81 124 350 269'%3E%3Cpath d='M122 352V232a67 67 0 0 1 134 0V352' fill='none' stroke='black' stroke-width='82' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='81 124 350 269'%3E%3Cpath d='M122 352V232a67 67 0 0 1 134 0V352' fill='none' stroke='black' stroke-width='82' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  /* 이름 글자: 직접 그린 획. 글자는 읽어 주기용으로 남는다 */
+  .moa-word { width: 92px; height: 47px; margin: 26px 0 0; overflow: hidden; color: transparent; background: var(--primary);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 112'%3E%3Cg fill='none' stroke='black' stroke-width='11.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='22' y='14' width='62' height='46' rx='9'/%3E%3Cpath d='M53 60V92M8 93H98M196 8V104M196 50H213'/%3E%3Ccircle cx='145' cy='48' r='29'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 112'%3E%3Cg fill='none' stroke='black' stroke-width='11.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='22' y='14' width='62' height='46' rx='9'/%3E%3Cpath d='M53 60V92M8 93H98M196 8V104M196 50H213'/%3E%3Ccircle cx='145' cy='48' r='29'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html[data-scheme="dark"] .moa-word { background: var(--ink); }
+  /* 홈 화면 아이콘 그림 (설치 안내): 진짜 아이콘과 같게 톤과 상관없이 숲색 */
+  .moa-icon { background: linear-gradient(135deg, var(--icon-1), var(--icon-2)); display: flex; align-items: center; justify-content: center; }
+  .moa-icon .moa-mark { --brand-a1: var(--icon-a1); --brand-a2: var(--icon-a2); --brand-b1: var(--icon-b1); --brand-b2: var(--icon-b2); --brand-shade: var(--icon-shade); width: 68%; }
   /* ===== 첫 접속 (F3, 피드백 101 · 시안 prototype/first-run/first-run.html) ===== */
   /* 불러오는 화면: 첫 접속(꾸미는 중 + 단계) · 평소(오늘도 차곡차곡) */
   /* 사용할 수 없음 · 오류 (F4). Blocked.html 에도 같은 모양이 있다 */
@@ -1029,9 +1054,9 @@ html[data-scheme="dark"][data-tone="lavender"]:root {
   .set-bookcard .set-book svg.i { flex: none; color: var(--green); }
   .screen.boot-screen { padding-bottom: 0; }
   .boot.boot-load { min-height: calc(100vh - 8px); min-height: calc(100dvh - 8px); padding-bottom: 60px; gap: 0; }
-  .boot.boot-load h1 { font-size: 34px; letter-spacing: -0.8px; color: var(--primary); }
-  .boot-lead { font-size: 17px; font-weight: 500; margin-top: 10px !important; }
-  .boot-daily { font-size: 15px; color: var(--sub); margin-top: 8px !important; }
+  .boot.boot-load h1.moa-word { margin: 26px 0 0; color: transparent; }
+  .boot-lead { font-size: 17px; font-weight: 500; margin-top: 16px !important; }
+  .boot-daily { font-size: 15px; color: var(--sub); margin-top: 14px !important; }
   .boot-steps { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; text-align: left; }
   .boot-step { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--sub); }
   .boot-step.done { color: var(--ink); }
@@ -1108,7 +1133,7 @@ html[data-scheme="dark"][data-tone="lavender"]:root {
   .hh-confirm .hd { display: flex; justify-content: space-between; align-items: center; font-size: 10px; }
   .hh-confirm .add { font-weight: 700; color: var(--on-primary); background: var(--primary); border-radius: 6px; padding: 2px 7px; }
   .hh-confirm .ic { display: flex; align-items: center; gap: 6px; margin-top: 12px; background: var(--card); border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 700; color: var(--ink); }
-  .hh-moa { width: 22px; height: 22px; border-radius: 6px; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .hh-moa { width: 22px; height: 22px; border-radius: 6px; flex: none; }
   .hh-more { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; color: var(--sub); margin: 10px 0 0; }
   .hh-more svg.i { width: 18px; height: 18px; }
   .hh-note { display: flex; align-items: center; gap: 10px; background: var(--note); border-radius: 16px; padding: 12px 14px; margin-top: 18px; font-size: 14px; line-height: 1.45; word-break: keep-all; }
@@ -1117,10 +1142,11 @@ html[data-scheme="dark"][data-tone="lavender"]:root {
   .hh-done-ic svg.i { width: 26px; height: 26px; stroke-width: 2.4; }
   .hh-home { margin-top: 22px; background: var(--card); border-radius: var(--r-card); padding: 18px 16px 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; justify-items: center; box-shadow: inset 0 0 0 1px var(--line); }
   .hh-home .ap { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--sub); }
-  .hh-home .sq { width: 46px; height: 46px; border-radius: 12px; background: var(--track); }
+  .hh-home .sq { width: 46px; height: 46px; border-radius: 12px; }
+  .hh-home .sq:not(.moa-icon) { background: var(--track); }
   .hh-home .lbl { height: 8px; width: 34px; border-radius: 4px; background: var(--track); }
   .hh-home .ap.moa { color: var(--ink); font-weight: 700; }
-  .hh-home .ap.moa .sq { background: var(--primary); color: var(--on-primary); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 3px var(--card), 0 0 0 5.5px var(--primary); }
+  .hh-home .ap.moa .sq { box-shadow: 0 0 0 3px var(--card), 0 0 0 5.5px var(--primary); }
   /* 작은 화면 (보이는 높이 659px 이하): 높이를 아낀다 — 아래 버튼은 한 줄 [나중에 할게요 | 다 했어요] (시안과 같음) */
   @media (max-height: 659.98px) {
     .hh-chip { margin-top: 12px; }
@@ -1152,7 +1178,7 @@ var C2 = {
 };
 
 ;
-C2.VERSION = '1fd13af-202701020058';
+C2.VERSION = 'aa02764-202701021417';
 ;
 /**
  * [순수] 라이선스 레코드 규칙.
@@ -4984,7 +5010,7 @@ var Login = {
       // 드라이브 체크 안내(I2): 새로 고침을 넘어와 한 번만 보인다. 남기는 곳 = askDrive, 다리(권한 부족 403)
       if (storage.getItem('moa_login_note') === 'drive') { storage.removeItem('moa_login_note'); error = error || Login.DRIVE_NEEDED; }
       deps.render(box(
-        '<div class="c2-logo">모아</div>' +
+        '<span class="moa-mark" aria-hidden="true"></span><div class="c2-logo moa-word">모아</div>' +
         '<h2>모아에 오신 것을 환영해요</h2>' +
         (error ? '<p class="err">' + esc(error) + '</p>' : '') +
         '<button type="button" data-act="login">구글로 시작하기</button>' +
@@ -5167,6 +5193,7 @@ var Version = {
   #c2-login[hidden] { display: none; }
   #c2-login .c2-box { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 24px 84px; }
   #c2-login .c2-logo { font-size: 28px; font-weight: 700; color: var(--primary); letter-spacing: -0.5px; }
+  #c2-login .c2-logo.moa-word { color: transparent; }
   #c2-login h2 { font-size: 20px; margin: 18px 0 0; }
   #c2-login p { margin: 8px 0 0; color: var(--sub); font-size: 14px; line-height: 1.55; }
   #c2-login p.small { font-size: 13px; }
@@ -7834,10 +7861,10 @@ var App = {
    * 평소에는 "오늘도 차곡차곡" 한 줄
    */
   _loadingView: function () {
-    if (!App._firstRun) return '<div class="screen boot-screen"><div class="boot boot-load"><h1>모아</h1><p class="boot-daily">오늘도 차곡차곡</p></div></div>';
+    if (!App._firstRun) return '<div class="screen boot-screen"><div class="boot boot-load"><span class="moa-mark" aria-hidden="true"></span><h1 class="moa-word">모아</h1><p class="boot-daily">오늘도 차곡차곡</p></div></div>';
     var v = firstRunLoading(Date.now() - App._bootAt, false);
     App._bootKey = v.key;
-    return '<div class="screen boot-screen"><div class="boot boot-load"><h1>모아</h1><p class="boot-lead">우리 가계부를 꾸미는 중이에요</p>' +
+    return '<div class="screen boot-screen"><div class="boot boot-load"><span class="moa-mark" aria-hidden="true"></span><h1 class="moa-word">모아</h1><p class="boot-lead">우리 가계부를 꾸미는 중이에요</p>' +
       '<div class="boot-steps">' + v.steps.map(function (st) {
         return '<div class="boot-step ' + st.state + '"><span class="mk">' + (st.state === 'done' ? App.icon('check') : '') + '</span>' + App.esc(st.text) + '</div>';
       }).join('') + '</div><p class="boot-foot">' + App.esc(v.foot) + '</p></div></div>';
@@ -11432,7 +11459,7 @@ function hhIll(v) {
   else step1 = hhPane(hhBars(5) + '<div class="hh-tb">' + App.icon('left') + App.icon('right') + hhMark('share') + App.icon('book') + App.icon('tabs') + '</div>', '1', '아래 <b>공유</b>');
   var on = '<div class="li on">' + App.icon('plusSq') + '홈 화면에 추가</div>', li = '<div class="li"><i></i></div>';
   var sheet = '<div class="hh-list">' + (v === 'android' ? '' : '<span class="gr"></span>') + li + (v === 'android' ? li : '') + on + li + '</div>';
-  var confirm = '<div class="hh-confirm"><div class="hd"><span>취소</span><span class="add">추가</span></div><div class="ic"><span class="hh-moa">모</span>모아</div></div>';
+  var confirm = '<div class="hh-confirm"><div class="hd"><span>취소</span><span class="add">추가</span></div><div class="ic"><span class="hh-moa moa-icon"><span class="moa-mark" aria-hidden="true"></span></span>모아</div></div>';
   return '<div class="hh-ill">' + step1 + hhPane(sheet, '2', '홈 화면에 추가') + hhPane(confirm, '3', '추가') + '</div>' +
     (v === 'safari' ? '<p class="hh-more">공유 버튼이 안 보이면 ' + App.icon('dots') + ' 을 눌러요</p>' : '');
 }
@@ -11453,7 +11480,7 @@ App.screens.homeHint = {
   render: function (fr) {
     if (fr.step !== 'done') return '<div class="wel hh">' + hhGuide(true) + '</div>';
     var apps = '';
-    for (var i = 0; i < 8; i++) apps += i === 5 ? '<div class="ap moa"><span class="sq">모</span>모아</div>' : '<div class="ap"><span class="sq"></span><span class="lbl"></span></div>';
+    for (var i = 0; i < 8; i++) apps += i === 5 ? '<div class="ap moa"><span class="sq moa-icon"><span class="moa-mark" aria-hidden="true"></span></span>모아</div>' : '<div class="ap"><span class="sq"></span><span class="lbl"></span></div>';
     return '<div class="wel hh">' +
       '<div class="hh-done-ic">' + App.icon('check') + '</div>' +
       '<h1 class="wel-q hh-q">이제 홈 화면의<br>모아 아이콘으로 열어 주세요</h1>' +
