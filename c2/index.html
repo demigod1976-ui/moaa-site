@@ -1178,7 +1178,7 @@ var C2 = {
 };
 
 ;
-C2.VERSION = 'e67566a-202701021500';
+C2.VERSION = 'a37ddb1-202701021507';
 ;
 /**
  * [순수] 라이선스 레코드 규칙.
@@ -5010,13 +5010,13 @@ var HomeAdd = {
     }
 
     function draw() {
-      var html, browser = ios ? 'Safari' : '크롬';
+      var html, browser = ios ? 'Safari' : '크롬', eul = ios ? '를' : '을', ro = ios ? '로' : '으로';
       var copy = btn('copy', '주소 복사하기') + (copied ? '<p class="ha-copied" role="status">' + copied + '</p>' : '');
       if (step === 'done') {
         html = page('이제 홈 화면의<br>모아 아이콘으로 열어 주세요', '아이콘은 잠시 뒤에 생겨요. 이 창은 닫아도 돼요', note('로그인은 아이콘으로 연 다음에 해요'), later('again', '아이콘이 안 보이나요?'));
       } else if (step === 'help') {
         html = page('추가가 잘 안 되나요?', kind === 'move' ? browser + '에서 이 주소를 열어 주세요' : '아래를 차례로 확인해 주세요',
-          '<ol class="ha-tips">' + (kind === 'move' ? '<li>아래 버튼으로 주소를 복사해요</li><li>' + browser + '를 열고 주소창에 붙여 넣어요</li>'
+          '<ol class="ha-tips">' + (kind === 'move' ? '<li>아래 버튼으로 주소를 복사해요</li><li>' + browser + eul + ' 열고 주소창에 붙여 넣어요</li>'
             : ios ? '<li>공유를 누른 뒤 목록을 <b>아래로 내리면</b> ‘홈 화면에 추가’가 있어요</li><li>‘웹 앱으로 열기’가 보이면 <b>켜 두세요</b></li>'
               : '<li>⋮ 목록에 ‘앱 설치’가 보이면 그것을 눌러도 돼요</li><li>‘설치’와 ‘바로가기’ 중에는 <b>설치</b>를 골라요</li>') + '</ol>' +
           (kind === 'move' ? copy : ''),
@@ -5024,8 +5024,8 @@ var HomeAdd = {
       } else if (kind === 'move') {
         var canOpen = !!escapeUrl();
         html = page(browser + '에서<br>열어 주세요', '지금 창에서는 홈 화면에 모아를 놓을 수 없어요',
-          canOpen ? '' : '<ol class="ha-tips"><li>아래 버튼으로 주소를 복사해요</li><li>' + browser + '를 열고 주소창에 붙여 넣어요</li></ol>',
-          (canOpen ? btn('move', browser + '로 열기') : copy) + later('help', '열리지 않나요?'));
+          canOpen ? '' : '<ol class="ha-tips"><li>아래 버튼으로 주소를 복사해요</li><li>' + browser + eul + ' 열고 주소창에 붙여 넣어요</li></ol>',
+          (canOpen ? btn('move', browser + ro + ' 열기') : copy) + later('help', '열리지 않나요?'));
       } else if (kind === 'android' && (event || step === 'start')) {
         html = page('모아를 홈 화면에<br>추가해 주세요', '앱처럼 아이콘을 눌러 바로 열어요', note('로그인은 아이콘으로 연 다음에 해요'),
           btn('add', '홈 화면에 추가') + later('help', '추가가 안 되나요?'));
