@@ -1178,7 +1178,7 @@ var C2 = {
 };
 
 ;
-C2.VERSION = 'aa02764-202701021417';
+C2.VERSION = 'e67566a-202701021500';
 ;
 /**
  * [순수] 라이선스 레코드 규칙.
@@ -4966,6 +4966,171 @@ var Account = {
 };
 
 ;
+// 첫 화면 = 홈 화면에 추가 (#120). 폰 브라우저에서는 로그인 대신 이 화면만 보이고, 로그인은 아이콘 안에서 한다.
+// HomeAdd.create(deps) 는 화면 글자만 만든다. 브라우저 전용 부분은 installDefault 안에서만.
+// Android 크롬만 버튼으로 설치 창을 띄울 수 있다(beforeinstallprompt). iPhone 은 방법이 없어 그림으로 안내한다.
+var HomeAdd = {
+  SKIP: 'moa_homeadd_skip',   // sessionStorage: 이 탭에서는 추가하지 않고 쓰기로 함
+  ADDED: 'moa_homeadd_added', // localStorage: 이 브라우저에서 추가를 끝냄 (Android)
+
+  // null = 로그인으로 (아이콘·컴퓨터) | 그림 이름 'safari'·'chrome'·'android' | 'move' = Safari·크롬으로 옮겨야 추가할 수 있다
+  kind: function (ua, touch, standalone) {
+    if (standalone) return null;
+    ua = String(ua || '');
+    var b = gateBrowser(ua);
+    var ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1); // iPad Safari 는 Mac 이라고 말한다
+    if (b.os === 'android') {
+      return b.inApp || !/Chrome\//.test(ua) || /SamsungBrowser|Firefox|EdgA|OPR|Whale|DuckDuckGo/.test(ua) ? 'move' : 'android';
+    }
+    if (b.os !== 'ios' && !ipad) return null;
+    if (b.inApp || /FxiOS|EdgiOS|GSA\/|OPiOS|OPT\/|Whale|DuckDuckGo/.test(ua)) return 'move';
+    if (/CriOS\//.test(ua)) return 'chrome';
+    if (!/Version\/.*Safari\//.test(ua)) return 'move'; // 이름을 모르는 앱 안 브라우저
+    return ipad ? 'chrome' : 'safari'; // iPad 는 공유가 위에 있어 주소창 그림을 쓴다
+  },
+
+  create: function (d) {
+    var kind = HomeAdd.kind(d.ua, d.touch, d.standalone);
+    var ios = kind !== 'android' && gateBrowser(d.ua).os !== 'android';
+    var event = null, step = 'start', shown = false, copied = '';
+
+    function hint(change) {
+      var h = {};
+      try { h = JSON.parse(d.storage.getItem('moa_homehint')) || {}; } catch (e) { h = {}; }
+      var n = { later: Number(h.later) || 0, done: h.done === true, lastDay: h.lastDay || null };
+      change(n);
+      d.storage.setItem('moa_homehint', JSON.stringify(n));
+    }
+    function btn(act, label) { return '<button type="button" class="btn" data-ha="' + act + '">' + label + '</button>'; }
+    function later(act, label) { return '<button type="button" class="wel-later" data-ha="' + act + '">' + label + '</button>'; }
+    function note(text) { return '<div class="hh-note">' + d.icon('info') + '<span>' + text + '</span></div>'; }
+    function page(title, sub, body, bottom) {
+      return '<div class="wel hh"><div class="ha-top"><span class="moa-icon ha-icon"><span class="moa-mark" aria-hidden="true"></span></span></div>' +
+        '<h1 class="wel-q hh-q">' + title + '</h1><p class="wel-qs">' + sub + '</p>' + body + '<div class="wel-bottom">' + bottom + '</div></div>';
+    }
+
+    function draw() {
+      var html, browser = ios ? 'Safari' : '크롬';
+      var copy = btn('copy', '주소 복사하기') + (copied ? '<p class="ha-copied" role="status">' + copied + '</p>' : '');
+      if (step === 'done') {
+        html = page('이제 홈 화면의<br>모아 아이콘으로 열어 주세요', '아이콘은 잠시 뒤에 생겨요. 이 창은 닫아도 돼요', note('로그인은 아이콘으로 연 다음에 해요'), later('again', '아이콘이 안 보이나요?'));
+      } else if (step === 'help') {
+        html = page('추가가 잘 안 되나요?', kind === 'move' ? browser + '에서 이 주소를 열어 주세요' : '아래를 차례로 확인해 주세요',
+          '<ol class="ha-tips">' + (kind === 'move' ? '<li>아래 버튼으로 주소를 복사해요</li><li>' + browser + '를 열고 주소창에 붙여 넣어요</li>'
+            : ios ? '<li>공유를 누른 뒤 목록을 <b>아래로 내리면</b> ‘홈 화면에 추가’가 있어요</li><li>‘웹 앱으로 열기’가 보이면 <b>켜 두세요</b></li>'
+              : '<li>⋮ 목록에 ‘앱 설치’가 보이면 그것을 눌러도 돼요</li><li>‘설치’와 ‘바로가기’ 중에는 <b>설치</b>를 골라요</li>') + '</ol>' +
+          (kind === 'move' ? copy : ''),
+          btn('back', '다시 해 볼게요') + later('skip', '추가하지 않고 쓸게요'));
+      } else if (kind === 'move') {
+        var canOpen = !!escapeUrl();
+        html = page(browser + '에서<br>열어 주세요', '지금 창에서는 홈 화면에 모아를 놓을 수 없어요',
+          canOpen ? '' : '<ol class="ha-tips"><li>아래 버튼으로 주소를 복사해요</li><li>' + browser + '를 열고 주소창에 붙여 넣어요</li></ol>',
+          (canOpen ? btn('move', browser + '로 열기') : copy) + later('help', '열리지 않나요?'));
+      } else if (kind === 'android' && (event || step === 'start')) {
+        html = page('모아를 홈 화면에<br>추가해 주세요', '앱처럼 아이콘을 눌러 바로 열어요', note('로그인은 아이콘으로 연 다음에 해요'),
+          btn('add', '홈 화면에 추가') + later('help', '추가가 안 되나요?'));
+      } else {
+        html = page('모아를 홈 화면에<br>추가해 주세요', '그림 순서대로 눌러 주세요', d.guide(kind) + note('추가한 뒤 홈 화면의 <b>모아 아이콘</b>을 눌러 시작해요'),
+          later('help', '추가가 안 되나요?'));
+      }
+      d.render(html);
+    }
+    function escapeUrl() {
+      var b = gateBrowser(d.ua);
+      return gateEscapeUrl({ os: b.os, inApp: b.inApp || (b.os === 'android' ? 'other' : null) }, d.url);
+    }
+
+    return {
+      // 로그인 화면을 띄우기 직전에 부른다. true = 대신 이 화면을 띄웠다
+      show: function () {
+        if (d.standalone) hint(function (h) { h.done = true; }); // Android 아이콘은 앱 안 안내(navigator.standalone)가 알아보지 못한다
+        if (!kind || d.session.getItem(HomeAdd.SKIP)) return false;
+        shown = true;
+        if (kind === 'android' && !event && d.storage.getItem(HomeAdd.ADDED)) step = 'done';
+        draw();
+        return true;
+      },
+      // 설치 창을 띄울 수 있다 = 지금은 추가돼 있지 않다
+      onPrompt: function (e) {
+        event = e;
+        d.storage.removeItem(HomeAdd.ADDED);
+        if (!shown || kind !== 'android') return;
+        if (step === 'done') step = 'start';
+        if (step !== 'help') draw();
+      },
+      onInstalled: function () {
+        event = null;
+        d.storage.setItem(HomeAdd.ADDED, '1');
+        if (shown) { step = 'done'; draw(); }
+      },
+      act: async function (name) {
+        if (name === 'add') {
+          var e = event;
+          event = null; // 한 번만 쓸 수 있다
+          if (!e) { step = 'guide'; draw(); return; }
+          var choice = null;
+          try { e.prompt(); choice = await e.userChoice; } catch (x) { choice = null; }
+          step = step === 'done' || (choice && choice.outcome === 'accepted') ? 'done' : 'guide';
+          draw();
+        } else if (name === 'move') {
+          d.open(escapeUrl());
+        } else if (name === 'copy') {
+          try { await d.copy(d.url); copied = '복사했어요'; } catch (x) { copied = '복사하지 못했어요. 이 주소를 길게 눌러 주세요<br><span class="ha-url">' + d.url.replace(/[&<>"]/g, '') + '</span>'; }
+          draw();
+        } else if (name === 'skip') {
+          d.session.setItem(HomeAdd.SKIP, '1');
+          hint(function (h) { h.later += 1; h.lastDay = d.today(); });
+          shown = false;
+          d.login();
+        } else {
+          step = name === 'help' ? 'help' : name === 'again' ? 'guide' : 'start';
+          draw();
+        }
+      }
+    };
+  },
+
+  // 묶음 맨 앞에서 부른다: 설치 신호(beforeinstallprompt)는 일찍 올 수 있다
+  installDefault: function (win) {
+    var doc = win.document, nav = win.navigator, mem = {};
+    // 저장소를 못 쓰는 브라우저에서도 이 화면이 열려 있는 동안은 기억한다
+    function safe(name) {
+      return {
+        getItem: function (k) { try { return win[name].getItem(k); } catch (e) { return mem[name + k] || null; } },
+        setItem: function (k, v) { try { win[name].setItem(k, v); } catch (e) { mem[name + k] = v; } },
+        removeItem: function (k) { try { win[name].removeItem(k); } catch (e) { delete mem[name + k]; } }
+      };
+    }
+    var obj = null, early = null;
+    function el() { return doc.getElementById('c2-homeadd'); }
+    function get() { // Gate.js·HomeHint.html 이 실린 뒤(처음 쓸 때) 만든다
+      if (obj) return obj;
+      obj = HomeAdd.create({
+        ua: nav.userAgent, touch: nav.maxTouchPoints || 0,
+        standalone: nav.standalone === true || win.matchMedia('(display-mode: standalone)').matches,
+        url: win.location.origin + win.location.pathname,
+        storage: safe('localStorage'), session: safe('sessionStorage'),
+        today: function () { return todayKST(new Date()); },
+        guide: function (v) { return win.hhIll(v); }, icon: function (n) { return win.App.icon(n); },
+        render: function (html) { var b = el(); b.innerHTML = html; b.hidden = false; b.scrollTop = 0; },
+        login: function () { el().hidden = true; win.C2Login.showLogin(); },
+        open: function (u) { win.location.href = u; },
+        copy: function (t) { return nav.clipboard.writeText(t); }
+      });
+      if (early) obj.onPrompt(early);
+      return obj;
+    }
+    win.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); if (obj) obj.onPrompt(e); else early = e; });
+    win.addEventListener('appinstalled', function () { get().onInstalled(); });
+    el().addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-ha]') : null;
+      if (b) get().act(b.getAttribute('data-ha'));
+    });
+    win.C2HomeAdd = { show: function () { return get().show(); } };
+  }
+};
+
+;
 // 로그인·차단 화면 로직. 화면 틀(스타일·오버레이)은 Login.html.
 // Login.create(deps): deps = { keys, storage, gis, boot, reload, render }
 // 전역으로 쓰는 것: C2 (Config.js), 브라우저 전용 부분은 installDefault 안에서만 window·google 을 쓴다
@@ -5007,6 +5172,8 @@ var Login = {
       var held = null;
       try { held = JSON.parse(storage.getItem('moa_blocked_once')); } catch (e) { held = null; }
       if (held) { storage.removeItem('moa_blocked_once'); showBlocked(held); return; }
+      // 폰 브라우저면 로그인 대신 '홈 화면에 추가'만 (#120)
+      if (!error && deps.homeAdd && deps.homeAdd()) return;
       // 드라이브 체크 안내(I2): 새로 고침을 넘어와 한 번만 보인다. 남기는 곳 = askDrive, 다리(권한 부족 403)
       if (storage.getItem('moa_login_note') === 'drive') { storage.removeItem('moa_login_note'); error = error || Login.DRIVE_NEEDED; }
       deps.render(box(
@@ -5149,6 +5316,7 @@ var Login = {
       boot: function () { var b = el(); if (b) b.hidden = true; win.App.boot(); },
       // 로그인 창(구글) 뒤에는 화면을 새로 고친다: iOS 홈 화면 앱이 팝업이 닫힌 뒤 화면을 다시 그리지 않는다(2026-11-26 실기). 열쇠는 이미 저장돼 있다
       reload: function () { win.location.reload(); },
+      homeAdd: function () { return !!win.C2HomeAdd && win.C2HomeAdd.show(); },
       render: render
     });
     win.C2Login = obj; // win.Login 은 정적 값 묶음이라 덮어쓰지 않는다
@@ -5204,6 +5372,24 @@ var Version = {
 </style>
 <div id="c2-login" hidden></div>
 <style>
+  /* 홈 화면에 추가 (피드백 120, HomeAdd.js). 그림·틀은 Styles.html 의 .wel · .hh 를 같이 쓴다 */
+  #c2-homeadd { position: fixed; inset: 0; z-index: 1001; background: var(--bg); color: var(--ink); overflow: auto; }
+  #c2-homeadd[hidden] { display: none; }
+  #c2-homeadd .wel { max-width: 430px; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; margin: 0 auto; padding: 0 24px; }
+  #c2-homeadd .wel-bottom { flex-direction: column; }
+  #c2-homeadd .wel-bottom .btn { flex: none; }
+  #c2-homeadd .wel-bottom .wel-later { width: 100%; height: 44px; }
+  #c2-homeadd .ha-top { margin-top: 40px; }
+  #c2-homeadd .ha-icon { width: 64px; height: 64px; border-radius: 16px; }
+  #c2-homeadd .ha-tips { margin: 22px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.6; word-break: keep-all; }
+  #c2-homeadd .ha-tips li + li { margin-top: 10px; }
+  #c2-homeadd .ha-tips + .btn { margin-top: 20px; }
+  #c2-homeadd .ha-copied { margin: 8px 0 0; text-align: center; font-size: 14px; color: var(--green); }
+  #c2-homeadd .ha-url { user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
+  @media (max-height: 659px) { #c2-homeadd .ha-top { margin-top: 20px; } #c2-homeadd .ha-icon { width: 48px; height: 48px; border-radius: 12px; } }
+</style>
+<div id="c2-homeadd" hidden></div>
+<style>
   #c2-connecting { position: fixed; inset: 0; z-index: 999; background: var(--bg); color: var(--ink); overflow: auto; }
   #c2-connecting[hidden] { display: none; }
   #c2-connecting .c2-box { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 24px 84px; }
@@ -5214,7 +5400,7 @@ var Version = {
   @keyframes c2-spin { to { transform: rotate(360deg); } }
 </style>
 
-  <script>Login.installDefault(window); Bridge.installDefault(window); Account.installDefault(window); Version.checkDefault(window);</script>
+  <script>HomeAdd.installDefault(window); Login.installDefault(window); Bridge.installDefault(window); Account.installDefault(window); Version.checkDefault(window);</script>
   <div id="app"></div>
   <div id="sheetBg" class="sheet-bg" onclick="App.closeSheet()"></div>
   <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
